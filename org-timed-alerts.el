@@ -348,6 +348,16 @@ timers by calling `org-timed-alerts--add-timer'."
 		       :title marker)
 		      category))))))))
 
+(defvar org-timed-alerts-late-alert-grace-seconds (* 5 60)
+  "Number of seconds an alert is allowed to fire late.
+
+If an org-timed alert's scheduled time has already passed when its timer
+fires (e.g. if the system was suspended), the alert will still be shown
+as long as its time is no more than this many seconds before the current
+time.
+
+If set to nil, we alert no matter how late we are.")
+
 (defun org-timed-alerts--add-timer (time message marker &optional &key
 					 title icon category buffer mode
 					 severity data style persistent
@@ -361,30 +371,37 @@ MESSAGE is the alert body. Optional keys are those accepted by `alert'."
 	 ;; future time to seconds. 
 	 (ts-difference time (ts-now))
 	 nil
-	 org-timed-alerts-alert-function
-	 message
-	 :title
-	 (or title (org-timed-alerts--get-default-prop :title marker))
-	 :icon
-	 (or icon (org-timed-alerts--get-default-prop :icon marker))
-	 :category
-	 (or category (org-timed-alerts--get-default-prop :category marker))
-	 :buffer
-	 (or buffer (org-timed-alerts--get-default-prop :buffer marker))
-	 :mode
-	 (or mode (org-timed-alerts--get-default-prop :mode marker))
-	 :data
-	 (or data (org-timed-alerts--get-default-prop :data marker))
-	 :style
-	 (or style (org-timed-alerts--get-default-prop :style marker))
-	 :severity
-	 (or severity (org-timed-alerts--get-default-prop :severity marker))
-	 :persistent
-	 (or persistent (org-timed-alerts--get-default-prop :persistent marker))
-	 :never-persist
-	 (or never-persist (org-timed-alerts--get-default-prop :never-persist marker))
-	 :id (or id (org-timed-alerts--get-default-prop :id marker)))
-	org-timed-alerts--timer-list))
+         (lambda ()
+           ;; Don't fire if event is in the past (e.g. after laptop suspend)
+           (let* ((grace org-timed-alerts-late-alert-grace-seconds)
+                  (slack-time (ts-adjust 'second (- grace) (ts-now))))
+             (when (or (not grace)
+                       (ts>= time slack-time))
+               (funcall
+	        org-timed-alerts-alert-function
+	        message
+	        :title
+	        (or title (org-timed-alerts--get-default-prop :title marker))
+	        :icon
+	        (or icon (org-timed-alerts--get-default-prop :icon marker))
+	        :category
+	        (or category (org-timed-alerts--get-default-prop :category marker))
+	        :buffer
+	        (or buffer (org-timed-alerts--get-default-prop :buffer marker))
+	        :mode
+	        (or mode (org-timed-alerts--get-default-prop :mode marker))
+	        :data
+	        (or data (org-timed-alerts--get-default-prop :data marker))
+	        :style
+	        (or style (org-timed-alerts--get-default-prop :style marker))
+	        :severity
+	        (or severity (org-timed-alerts--get-default-prop :severity marker))
+	        :persistent
+	        (or persistent (org-timed-alerts--get-default-prop :persistent marker))
+	        :never-persist
+	        (or never-persist (org-timed-alerts--get-default-prop :never-persist marker))
+	        :id (or id (org-timed-alerts--get-default-prop :id marker)))
+	       org-timed-alerts--timer-list))))))
 
 ;;;; Commands
 
